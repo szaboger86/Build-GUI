@@ -3,6 +3,8 @@
 # Csatorna (version_info.py -> BUILD_CHANNEL):  stable -> build-gui,  preview -> build-gui-preview
 # (egymás mellett telepíthetők). A 'dev' csatornából nem épül csomag.
 # Kimenet: packaging/deb/dist/<csomagnév>.deb
+# APP_ID = a .desktop fájl és az ikon neve (RDNS) - ennek egyeznie kell a
+# buildgui/config.py-ban számolt APP_ID-val (Wayland: ebből találja meg a KDE az ikont).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -15,8 +17,10 @@ BUILD_CHANNEL="$(py_value BUILD_CHANNEL)"
 VERSION="$(py_value APP_VERSION)"
 
 case "$BUILD_CHANNEL" in
-    stable)  PACKAGE_NAME="build-gui";          DISPLAY_NAME="Build & Backup" ;;
-    preview) PACKAGE_NAME="build-gui-preview";  DISPLAY_NAME="Build & Backup (előzetes)" ;;
+    stable)  PACKAGE_NAME="build-gui";          DISPLAY_NAME="Build & Backup"
+             APP_ID="hu.szabogergely.BuildGui" ;;
+    preview) PACKAGE_NAME="build-gui-preview";  DISPLAY_NAME="Build & Backup (előzetes)"
+             APP_ID="hu.szabogergely.BuildGuiPreview" ;;
     *)
         echo "Hiba: .deb csomag csak 'stable' vagy 'preview' BUILD_CHANNEL-ből építhető (kapott: $BUILD_CHANNEL)." >&2
         exit 1
@@ -32,6 +36,7 @@ echo "Projekt könyvtár: $PROJECT_DIR/"
 echo "Build csatorna: $BUILD_CHANNEL"
 echo "Csomag neve: $PACKAGE_NAME"
 echo "Verzió: $VERSION"
+echo "App azonosító: $APP_ID"
 
 rm -rf "$BUILD_DIR"
 mkdir -p "$PKG/DEBIAN" "$APP_DIR" "$PKG/usr/bin" "$PKG/usr/share/applications" \
@@ -48,7 +53,7 @@ cp -a "$PROJECT_DIR/README.md" "$PKG/usr/share/doc/$PACKAGE_NAME/README.md"
 for f in "$PROJECT_DIR"/assets/icons/build-gui_*.png; do
     size="$(basename "$f" .png)"; size="${size#build-gui_}"
     mkdir -p "$PKG/usr/share/icons/hicolor/${size}x${size}/apps"
-    cp "$f" "$PKG/usr/share/icons/hicolor/${size}x${size}/apps/$PACKAGE_NAME.png"
+    cp "$f" "$PKG/usr/share/icons/hicolor/${size}x${size}/apps/$APP_ID.png"
 done
 
 # --- indító parancs ---
@@ -58,7 +63,7 @@ exec python3 /usr/share/$PACKAGE_NAME/main.py "\$@"
 EOF_BIN
 
 # --- menübejegyzés (KDE: Fejlesztőeszközök) ---
-cat > "$PKG/usr/share/applications/$PACKAGE_NAME.desktop" <<EOF_DESK
+cat > "$PKG/usr/share/applications/$APP_ID.desktop" <<EOF_DESK
 [Desktop Entry]
 Type=Application
 Name=$DISPLAY_NAME
@@ -67,7 +72,7 @@ GenericName[hu]=Deb-csomag készítő és mentés
 Comment=.deb csomag készítése és biztonsági mentés a Projects-helyi projektjeihez
 Comment[hu]=.deb csomag készítése és biztonsági mentés a Projects-helyi projektjeihez
 Exec=$PACKAGE_NAME
-Icon=$PACKAGE_NAME
+Icon=$APP_ID
 Terminal=false
 StartupNotify=true
 Categories=Development;Building;Qt;

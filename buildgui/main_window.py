@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 
 from .page_backup import BackupPage
 from .page_build import BuildPage
-from .config import APP_DIR, ROOT
+from .config import APP_ICON_FILE, APP_ID, ROOT
 
 try:
     from version_info import APP_VERSION, BUILD_CHANNEL
@@ -55,10 +55,16 @@ QPushButton#ribbonBtn:checked { background: palette(dark); color: palette(bright
 """
 
 
+def app_icon() -> QIcon:
+    """Telepítve a téma ikonja (APP_ID néven); forrásból futtatva a fájl."""
+    return QIcon.fromTheme(APP_ID, QIcon(str(APP_ICON_FILE)))
+
+
 class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("Build & Backup – Projects-helyi")
+        self.setWindowIcon(app_icon())          # címsor / X11 tálca
         self.resize(1180, 780)
         self.setStyleSheet(STYLE)
         self.settings = QSettings("helyi", "build-gui")
@@ -171,10 +177,8 @@ def run() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("Build GUI")
     # Wayland / KDE: az ablakot ehhez a .desktop fájlhoz (és ikonhoz) rendeli
-    app.setDesktopFileName("build-gui-preview" if BUILD_CHANNEL == "preview" else "build-gui")
-    icon = APP_DIR / "assets" / "icons" / "build-gui_256.png"
-    if icon.is_file():
-        app.setWindowIcon(QIcon(str(icon)))
+    app.setDesktopFileName(APP_ID)
+    app.setWindowIcon(app_icon())
     win = MainWindow()
     win.show()
     return app.exec()
