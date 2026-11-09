@@ -10,4 +10,4 @@ Javítás / apró finomítás:           0.1.0 --> 0.1.1  - patch
 """
 
 APP_VERSION = "0.1.0"
-BUILD_CHANNEL = "stable"  # "dev" | "preview" | "stable"
+BUILD_CHANNEL = "preview"  # "dev" | "preview" | "stable"
