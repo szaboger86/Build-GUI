@@ -1,0 +1,19 @@
+# python cache:
+__pycache__/
+*.pyc
+
+# Virtuális környezet
+.venv/
+venv/
+
+# tömörített ideiglenes helyi fájlok
+*.zip
+*.tar.gz
+
+# Biztonsági mentés mappák
+*_backup*/
+*_BACKUP*/
+
+# Build kimenet
+dist/
+build/

@@ -1,0 +1,17 @@
+{
+  // Ez a projekt tudatosan CSAK helyi. A repónak nincs git remote-ja,
+  // nincs GitHub-feltöltés. Az alábbiak elrejtik a VSCode Forráskezelő
+  // "Publish Branch" / "Sync Changes" gombjait és a státuszsor szinkron-
+  // ikonját, hogy a felület ne ajánlja fel a GitHubra töltést.
+  //
+  // Egy repó, három ág: main (stabil) / preview (előzetes) / dev.
+  // Bal alul válts ágat; a Build-GUI git archive-val bármelyik
+  // ágból épít, a nyitott munkamásolat érintése nélkül.
+  "git.showActionButton": {
+    "commit": true,
+    "publish": false,
+    "sync": false
+  },
+  "git.enableStatusBarSync": false,
+  "git.autofetch": false
+}

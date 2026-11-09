@@ -1,0 +1,176 @@
+"""Főablak: ribbon (Build / Backup) + oldalak."""
+from __future__ import annotations
+
+import sys
+
+from PySide6.QtCore import QFileSystemWatcher, QSettings, QTimer, Qt
+from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtWidgets import (
+    QApplication, QButtonGroup, QHBoxLayout, QMainWindow, QMessageBox, QPushButton,
+    QStackedWidget, QVBoxLayout, QWidget,
+)
+
+from .backup_page import BackupPage
+from .build_page import BuildPage
+from .config import ROOT
+
+try:
+    from version_info import APP_VERSION, BUILD_CHANNEL
+except ImportError:                      # pl. ha a csomagot máshonnan importálják
+    APP_VERSION, BUILD_CHANNEL = "?", ""
+
+# ----------------------------------------------------------------------------
+# Főablak
+# ----------------------------------------------------------------------------
+STYLE = """
+QMainWindow, QStackedWidget > QWidget { background: palette(window); }
+QListWidget { border: none; font-size: 14px; outline: 0; }
+QListWidget::item { padding: 8px 12px; }
+QListWidget::item:selected { background: palette(highlight); color: palette(highlighted-text); }
+QLabel#h { font-size: 11px; font-weight: 600; color: palette(mid); }
+QLabel#title { font-size: 20px; font-weight: 600; }
+QLabel#subtitle { color: palette(mid); font-size: 12px; }
+QLabel#cellMain { font-size: 13px; font-weight: 600; }
+QLabel#cellMain[warn="true"] { color: #d97706; }
+QLabel#cellSub { color: palette(mid); font-size: 12px; }
+QLabel[warn="true"] { color: #d97706; }
+QFrame#card { border: 1px solid palette(midlight); border-radius: 8px; background: palette(base); }
+QFrame#card QLabel { border: none; background: transparent; }
+QFrame#vsep { background: palette(midlight); border: none; }
+QPlainTextEdit#console { background: #1e1f22; color: #d7dae0; border: none;
+                         border-radius: 8px; padding: 6px; }
+QPushButton { padding: 7px 16px; }
+QPushButton#primary { background: palette(highlight); color: palette(highlighted-text);
+                      border: none; border-radius: 6px; font-weight: 600; }
+QPushButton#primary:disabled { background: palette(midlight); color: palette(mid); }
+QProgressBar { border: none; border-radius: 5px; background: palette(midlight); }
+QProgressBar::chunk { border-radius: 5px; background: palette(highlight); }
+
+QWidget#ribbon { background: palette(button); border-bottom: 1px solid palette(midlight); }
+QPushButton#ribbonBtn { padding: 9px 34px; font-size: 14px; font-weight: 600;
+                        border: 1px solid transparent; border-radius: 7px; background: transparent; }
+QPushButton#ribbonBtn:hover { background: palette(midlight); }
+QPushButton#ribbonBtn:checked { background: palette(dark); color: palette(bright-text);
+                                border: 1px solid palette(shadow); }
+"""
+
+
+class MainWindow(QMainWindow):
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle("Build & Backup – Projects-helyi")
+        self.resize(1180, 780)
+        self.setStyleSheet(STYLE)
+        self.settings = QSettings("helyi", "build-gui")
+
+        self.build_page = BuildPage()
+        self.backup_page = BackupPage(self.settings)
+        self.stack = QStackedWidget()
+        self.stack.addWidget(self.build_page)
+        self.stack.addWidget(self.backup_page)
+
+        self._build_menu()
+
+        # ribbon
+        ribbon = QWidget()
+        ribbon.setObjectName("ribbon")
+        rl = QHBoxLayout(ribbon)
+        rl.setContentsMargins(12, 8, 12, 8)
+        rl.setSpacing(6)
+        self.group = QButtonGroup(self)
+        self.group.setExclusive(True)
+        for i, name in enumerate(("Build", "Backup")):
+            b = QPushButton(name)
+            b.setObjectName("ribbonBtn")
+            b.setCheckable(True)
+            b.setCursor(Qt.PointingHandCursor)
+            self.group.addButton(b, i)
+            rl.addWidget(b)
+        rl.addStretch(1)
+        self.group.idClicked.connect(self.switch_page)
+
+        central = QWidget()
+        cl = QVBoxLayout(central)
+        cl.setContentsMargins(0, 0, 0, 0)
+        cl.setSpacing(0)
+        cl.addWidget(ribbon)
+        cl.addWidget(self.stack, 1)
+        self.setCentralWidget(central)
+
+        self.watcher = QFileSystemWatcher([str(ROOT)], self)
+        self.debounce = QTimer(self, singleShot=True, interval=600)
+        self.debounce.timeout.connect(self.on_root_changed)
+        self.watcher.directoryChanged.connect(lambda _p: self.debounce.start())
+
+        self.build_page.rescan()
+        try:
+            start = int(self.settings.value("ui/page", 0))
+        except (TypeError, ValueError):
+            start = 0
+        self.group.button(start if start in (0, 1) else 0).setChecked(True)
+        self.stack.setCurrentIndex(start if start in (0, 1) else 0)
+
+    # --- menüsáv ---------------------------------------------------------
+    def _build_menu(self) -> None:
+        bar = self.menuBar()
+
+        file_menu = bar.addMenu("&Fájl")
+        self.act_add = QAction("Hely hozzáadása a Backuphoz…", self)
+        self.act_add.triggered.connect(self.add_backup_place)
+        self.act_remove = QAction("Kijelölt hely eltávolítása a listából", self)
+        self.act_remove.triggered.connect(self.backup_page.remove_custom_source)
+        act_quit = QAction("Kilépés", self)
+        act_quit.setShortcut(QKeySequence.Quit)
+        act_quit.triggered.connect(self.close)
+        file_menu.addAction(self.act_add)
+        file_menu.addAction(self.act_remove)
+        file_menu.addSeparator()
+        file_menu.addAction(act_quit)
+        file_menu.aboutToShow.connect(self._update_menu_state)
+
+        help_menu = bar.addMenu("&Súgó")
+        act_about = QAction("Névjegy", self)
+        act_about.triggered.connect(self.show_about)
+        help_menu.addAction(act_about)
+
+    def _update_menu_state(self) -> None:
+        self.act_add.setEnabled(self.backup_page.worker is None)
+        self.act_remove.setEnabled(self.backup_page.can_remove_source())
+
+    def add_backup_place(self) -> None:
+        self.group.button(1).click()          # a Backup fülre váltunk
+        self.backup_page.add_custom_source()
+
+    def show_about(self) -> None:
+        channel = {"stable": "", "preview": " (előzetes)", "dev": " (fejlesztői)"}.get(
+            BUILD_CHANNEL, f" ({BUILD_CHANNEL})" if BUILD_CHANNEL else "")
+        QMessageBox.about(
+            self, "Névjegy",
+            "<b>Build &amp; Backup</b><br>"
+            f"Verzió: {APP_VERSION}{channel}<br><br>"
+            "A Projects-helyi mappa projektjeiből .deb csomagot készít, "
+            "és biztonsági mentést (tar.gz, venv nélkül) készít róluk.<br><br>"
+            "A build-select.sh grafikus változata.")
+
+    def switch_page(self, idx: int) -> None:
+        self.stack.setCurrentIndex(idx)
+        self.settings.setValue("ui/page", idx)
+
+    def on_root_changed(self) -> None:
+        self.build_page.rescan()
+        if self.backup_page.worker is None:
+            self.backup_page.refresh_sources()
+
+    def closeEvent(self, ev) -> None:
+        self.build_page.shutdown()
+        self.backup_page.shutdown()
+        super().closeEvent(ev)
+
+
+def run() -> int:
+    app = QApplication(sys.argv)
+    app.setApplicationName("Build GUI")
+    win = MainWindow()
+    win.show()
+    return app.exec()
+
