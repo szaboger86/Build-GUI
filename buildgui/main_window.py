@@ -4,7 +4,7 @@ from __future__ import annotations
 import sys
 
 from PySide6.QtCore import QFileSystemWatcher, QSettings, QTimer, Qt
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtGui import QAction, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QHBoxLayout, QMainWindow, QMessageBox, QPushButton,
     QStackedWidget, QVBoxLayout, QWidget,
@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 
 from .page_backup import BackupPage
 from .page_build import BuildPage
-from .config import ROOT
+from .config import APP_DIR, ROOT
 
 try:
     from version_info import APP_VERSION, BUILD_CHANNEL
@@ -170,6 +170,11 @@ class MainWindow(QMainWindow):
 def run() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("Build GUI")
+    # Wayland / KDE: az ablakot ehhez a .desktop fájlhoz (és ikonhoz) rendeli
+    app.setDesktopFileName("build-gui-preview" if BUILD_CHANNEL == "preview" else "build-gui")
+    icon = APP_DIR / "assets" / "icons" / "build-gui_256.png"
+    if icon.is_file():
+        app.setWindowIcon(QIcon(str(icon)))
     win = MainWindow()
     win.show()
     return app.exec()
