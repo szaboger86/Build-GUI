@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
     QPushButton, QSizePolicy, QSplitter, QVBoxLayout, QLabel, QWidget,
 )
 
-from .backup_workers import BackupWorker, ScanWorker
+from .workers_backup import BackupWorker, ScanWorker
 from .config import DEFAULT_BACKUP_DEST, ROOT, SAVES_ROOT
 from .discovery import project_dirs
 from .utils import as_list, human_size, show_in_file_manager

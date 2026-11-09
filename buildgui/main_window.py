@@ -10,8 +10,8 @@ from PySide6.QtWidgets import (
     QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from .backup_page import BackupPage
-from .build_page import BuildPage
+from .page_backup import BackupPage
+from .page_build import BuildPage
 from .config import ROOT
 
 try:
