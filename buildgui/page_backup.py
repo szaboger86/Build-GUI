@@ -29,6 +29,9 @@ class Source:
     archive_base: str
 
 
+MAX_REMEMBERED = 12          # ennyi korábbi mentési helyet jegyez meg
+
+
 class BackupPage(QWidget):
     def __init__(self, settings: QSettings) -> None:
         super().__init__()
@@ -65,15 +68,12 @@ class BackupPage(QWidget):
         self.dest_combo.currentTextChanged.connect(self.update_dest_state)
         self.browse_btn = QPushButton("Tallózás…")
         self.browse_btn.clicked.connect(self.browse_dest)
-        self.default_btn = QPushButton("★ Legyen alapértelmezett")
-        self.default_btn.clicked.connect(self.make_default_dest)
         self.dest_state = QLabel("")
         self.archive_label = ElidedLabel()
         self.archive_label.setObjectName("subtitle")
         dest_row = QHBoxLayout()
         dest_row.addWidget(self.dest_combo, 1)
         dest_row.addWidget(self.browse_btn)
-        dest_row.addWidget(self.default_btn)
 
         top = QWidget()
         tv = QVBoxLayout(top)
@@ -158,29 +158,42 @@ class BackupPage(QWidget):
     def custom_sources(self) -> list[str]:
         return as_list(self.settings.value("backup/custom_sources", []))
 
-    def known_dests(self) -> list[str]:
-        out = [self.default_dest]
-        for d in as_list(self.settings.value("backup/dests", [])):
-            if d not in out:
-                out.append(d)
-        return out
+    def remembered_dests(self) -> list[str]:
+        """A megjegyzett korábbi helyek (az alapértelmezett nélkül)."""
+        return [d for d in as_list(self.settings.value("backup/dests", []))
+                if d != self.default_dest]
 
-    def load_destinations(self) -> None:
+    def known_dests(self) -> list[str]:
+        return [self.default_dest, *self.remembered_dests()]
+
+    def load_destinations(self, keep: str | None = None) -> None:
+        """Újratölti a célok listáját; `keep` szöveg marad kiválasztva, ha ismert."""
+        known = self.known_dests()
         self.dest_combo.blockSignals(True)
         self.dest_combo.clear()
-        self.dest_combo.addItems(self.known_dests())
-        self.dest_combo.setCurrentIndex(0)
+        self.dest_combo.addItems(known)
+        self.dest_combo.setCurrentIndex(known.index(keep) if keep in known else 0)
         self.dest_combo.blockSignals(False)
         self.update_dest_state()
+
+    def apply_destination_settings(self, default: str, remembered: list[str]) -> None:
+        """A Beállítások ablak eredményének mentése. A régi alapértelmezett hely
+        nem vész el: bekerül a megjegyzett helyek közé."""
+        old_default = self.default_dest
+        current = self.dest_combo.currentText().strip()
+        remembered = [d for d in remembered if d != default]
+        if old_default != default and old_default not in remembered:
+            remembered.insert(0, old_default)
+        self.settings.setValue("backup/default_dest", default)
+        self.settings.setValue("backup/dests", remembered[:MAX_REMEMBERED])
+        self.load_destinations(keep=current)
 
     def remember_dest(self, path: str) -> None:
         dests = as_list(self.settings.value("backup/dests", []))
         if path != self.default_dest and path not in dests:
             dests.insert(0, path)
-            self.settings.setValue("backup/dests", dests[:8])
-        cur = path
-        self.load_destinations()
-        self.dest_combo.setCurrentText(cur)
+            self.settings.setValue("backup/dests", dests[:MAX_REMEMBERED])
+        self.load_destinations(keep=path)
 
     # --- források --------------------------------------------------------
     def refresh_sources(self) -> None:
@@ -324,7 +337,6 @@ class BackupPage(QWidget):
         self.dest_state.setProperty("warn", not ok)
         self.dest_state.style().unpolish(self.dest_state)
         self.dest_state.style().polish(self.dest_state)
-        self.default_btn.setEnabled(bool(text) and not is_default)
         name = self.archive_name()
         if name and text:
             full = d / name
@@ -342,19 +354,12 @@ class BackupPage(QWidget):
         if d:
             self.remember_dest(d)
 
-    def make_default_dest(self) -> None:
-        text = self.dest_combo.currentText().strip()
-        if text:
-            self.settings.setValue("backup/default_dest", text)
-            self.load_destinations()
-            self.dest_combo.setCurrentText(text)
-
     # --- mentés ----------------------------------------------------------
     def log(self, text: str) -> None:
         console_append(self.console, text)
 
     def set_busy(self, busy: bool) -> None:
-        for w in (self.list, self.dest_combo, self.browse_btn, self.default_btn):
+        for w in (self.list, self.dest_combo, self.browse_btn):
             w.setEnabled(not busy)
         self.cancel_btn.setEnabled(busy)
         self.progress.setVisible(busy)

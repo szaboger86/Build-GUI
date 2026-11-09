@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 from .page_backup import BackupPage
 from .page_build import BuildPage
 from .config import APP_ICON_FILE, APP_ID, ROOT
+from .dialog_settings import SettingsDialog
 
 try:
     from version_info import APP_VERSION, BUILD_CHANNEL
@@ -120,21 +121,26 @@ class MainWindow(QMainWindow):
     def _build_menu(self) -> None:
         bar = self.menuBar()
 
-        file_menu = bar.addMenu("&Fájl")
+        file_menu = self.file_menu = bar.addMenu("&Fájl")
         self.act_add = QAction("Hely hozzáadása a Backuphoz…", self)
         self.act_add.triggered.connect(self.add_backup_place)
         self.act_remove = QAction("Kijelölt hely eltávolítása a listából", self)
         self.act_remove.triggered.connect(self.backup_page.remove_custom_source)
+        self.act_settings = QAction("Beállítások…", self)
+        self.act_settings.setShortcut(QKeySequence.Preferences)
+        self.act_settings.triggered.connect(self.open_settings)
         act_quit = QAction("Kilépés", self)
         act_quit.setShortcut(QKeySequence.Quit)
         act_quit.triggered.connect(self.close)
         file_menu.addAction(self.act_add)
         file_menu.addAction(self.act_remove)
         file_menu.addSeparator()
+        file_menu.addAction(self.act_settings)
+        file_menu.addSeparator()
         file_menu.addAction(act_quit)
         file_menu.aboutToShow.connect(self._update_menu_state)
 
-        help_menu = bar.addMenu("&Súgó")
+        help_menu = self.help_menu = bar.addMenu("&Súgó")
         act_about = QAction("Névjegy", self)
         act_about.triggered.connect(self.show_about)
         help_menu.addAction(act_about)
@@ -142,6 +148,15 @@ class MainWindow(QMainWindow):
     def _update_menu_state(self) -> None:
         self.act_add.setEnabled(self.backup_page.worker is None)
         self.act_remove.setEnabled(self.backup_page.can_remove_source())
+        self.act_settings.setEnabled(self.backup_page.worker is None)
+
+    def open_settings(self) -> None:
+        if self.backup_page.worker is not None:      # mentés közben nem módosítjuk a célokat
+            return
+        dlg = SettingsDialog(self.backup_page.default_dest,
+                             self.backup_page.remembered_dests(), self)
+        if dlg.exec() == SettingsDialog.Accepted:
+            self.backup_page.apply_destination_settings(*dlg.values())
 
     def add_backup_place(self) -> None:
         self.group.button(1).click()          # a Backup fülre váltunk
