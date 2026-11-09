@@ -9,5 +9,8 @@ Kisebb újítás / bővítés:            0.1.0 --> 0.2.0  - minor
 Javítás / apró finomítás:           0.1.0 --> 0.1.1  - patch
 """
 
-APP_VERSION = "0.1.1"
+APP_VERSION = "0.1.2"
+
+# Ágváltáskor csak az alábbi sort kell átírni (main: stable, preview, dev):
+
 BUILD_CHANNEL = "dev"  # "dev" | "preview" | "stable"

@@ -18,3 +18,13 @@ SAVES_ROOT = Path.home() / "Mentések"                   # "Szoftvereink mentés
 VENV_DIRS = {"venv", ".venv"}                           # ezeket nem másoljuk
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07")
+
+try:
+    from version_info import BUILD_CHANNEL
+except ImportError:
+    BUILD_CHANNEL = "stable"
+
+# A .desktop fájl és az ikon neve (RDNS). Wayland / KDE: az ablak ebből találja meg
+# a menübejegyzést és az ikont. A packaging/deb/build_deb.sh-ban ugyanez áll.
+APP_ID = "hu.szabogergely.BuildGuiPreview" if BUILD_CHANNEL == "preview" else "hu.szabogergely.BuildGui"
+APP_ICON_FILE = APP_DIR / "assets" / "icons" / "build-gui_256.png"
