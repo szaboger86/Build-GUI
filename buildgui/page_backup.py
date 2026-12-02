@@ -392,16 +392,19 @@ class BackupPage(QWidget):
         self.status.setText("⏳ Mentés folyamatban…")
         w.start()
 
-    def on_progress(self, done: int, total: int) -> None:
+    def on_progress(self, done: int, total: int, archive: int) -> None:
+        # A százalék a feldolgozott forrásadatból számolódik, soha nem megy 100% fölé.
+        done = min(done, total) if total else done
         v = int(done * 1000 / total) if total else 1000
         self.progress.setValue(v)
-        self.status.setText(f"⏳ Mentés folyamatban… {v / 10:.0f}%  "
-                            f"({human_size(done)} / {human_size(total)})")
+        self.status.setText(f"⏳ Mentés folyamatban… {v / 10:.0f}%  ·  "
+                            f"archívum: {archive / 1048576:.1f} MB  ·  "
+                            f"feldolgozva: {done / 1048576:.1f} / {total / 1048576:.1f} MB")
 
     def on_ok(self, path: str, size: int) -> None:
         self.result_path = Path(path)
-        self.log(f"\nKész: {path}\nArchívum mérete: {human_size(size)}\n")
-        self.status.setText(f"✓ Kész: {path}  ({human_size(size)})")
+        self.log(f"\nKész: {path}\nArchívum mérete: {size / 1048576:.1f} MB\n")
+        self.status.setText(f"✓ Kész: {path}  ({size / 1048576:.1f} MB)")
         self.open_dir_btn.show()
         self.remember_dest(str(self.dest_dir()))
 
