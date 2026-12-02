@@ -82,8 +82,8 @@ class _CountingReader:
 
 class BackupWorker(QThread):
     log = Signal(str)
-    progress = Signal(int, int)             # kész bájt, összes bájt
-    finished_ok = Signal(str, int)          # archívum útvonala, mérete
+    progress = Signal(object, object, object)       # feldolgozott bájt, összes forrásbájt, archívum eddigi mérete
+    finished_ok = Signal(str, object)         # archívum útvonala, mérete
     failed = Signal(str)
 
     def __init__(self, source: Path, dest_dir: Path, archive_name: str) -> None:
@@ -108,6 +108,8 @@ class BackupWorker(QThread):
                 if kind == "skip":
                     skipped.append(rel)
                 else:
+                    if kind == "file" and os.path.islink(p):
+                        size = 0                 # symlinket nem olvassuk be, nem számít bele
                     entries.append((kind, p, rel, size))
                     total += size
             for s in skipped:
@@ -129,9 +131,9 @@ class BackupWorker(QThread):
                 now = time.monotonic()
                 if now - last_emit > 0.1:
                     last_emit = now
-                    self.progress.emit(done, total)
-                if total and done * 100 // total >= next_pct:
-                    self.log.emit(f"  {next_pct}%\n")
+                    self.progress.emit(done, total, self._part_size(part))
+                if total and min(done, total) * 100 // total >= next_pct:
+                    self.log.emit(f"  {next_pct}%  (archívum: {self._part_size(part) / 1048576:.1f} MB)\n")
                     next_pct += 10
 
             with tarfile.open(part, "w:gz", compresslevel=6) as tar:
@@ -151,7 +153,7 @@ class BackupWorker(QThread):
                         self.log.emit(f"  figyelem: nem olvasható, kihagyva: {rel}\n")
                     except FileNotFoundError:
                         self.log.emit(f"  figyelem: közben eltűnt, kihagyva: {rel}\n")
-            self.progress.emit(total, total)
+            self.progress.emit(total, total, self._part_size(part))
             os.replace(part, final)
             self.finished_ok.emit(str(final), final.stat().st_size)
         except self._Cancelled:
@@ -160,6 +162,13 @@ class BackupWorker(QThread):
         except Exception as e:           # noqa: BLE001 – az UI-nak jelezni kell, bármi is volt
             self._cleanup(part)
             self.failed.emit(f"{type(e).__name__}: {e}")
+
+    @staticmethod
+    def _part_size(part: Path) -> int:
+        try:
+            return part.stat().st_size
+        except OSError:
+            return 0
 
     @staticmethod
     def _cleanup(part: Path) -> None:
