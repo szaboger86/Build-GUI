@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 
 from .page_backup import BackupPage
 from .page_build import BuildPage
-from .config import APP_ICON_FILE, APP_ID, ROOT
+from .config import APP_ICON_FILE, APP_ID, PROJECTS_ROOT_KEY, projects_root
 from .dialog_settings import SettingsDialog
 
 try:
@@ -64,7 +64,8 @@ def app_icon() -> QIcon:
 class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowTitle("Build & Backup – Projects-helyi")
+        self.root = projects_root()
+        self.setWindowTitle(f"Build & Backup – {self.root.name}")
         self.setWindowIcon(app_icon())          # címsor / X11 tálca
         self.resize(1180, 780)
         self.setStyleSheet(STYLE)
@@ -104,7 +105,7 @@ class MainWindow(QMainWindow):
         cl.addWidget(self.stack, 1)
         self.setCentralWidget(central)
 
-        self.watcher = QFileSystemWatcher([str(ROOT)], self)
+        self.watcher = QFileSystemWatcher([str(self.root)] if self.root.is_dir() else [], self)
         self.debounce = QTimer(self, singleShot=True, interval=600)
         self.debounce.timeout.connect(self.on_root_changed)
         self.watcher.directoryChanged.connect(lambda _p: self.debounce.start())
@@ -154,9 +155,25 @@ class MainWindow(QMainWindow):
         if self.backup_page.worker is not None:      # mentés közben nem módosítjuk a célokat
             return
         dlg = SettingsDialog(self.backup_page.default_dest,
-                             self.backup_page.remembered_dests(), self)
+                             self.backup_page.remembered_dests(), self.root, self)
         if dlg.exec() == SettingsDialog.Accepted:
             self.backup_page.apply_destination_settings(*dlg.values())
+            self.set_projects_root(dlg.projects_root())
+
+    def set_projects_root(self, root) -> None:
+        """Beállítások → Projektek mappája: mentés, és minden azonnal az új mappát használja."""
+        if root.resolve() == self.root.resolve():
+            return
+        self.settings.setValue(PROJECTS_ROOT_KEY, str(root))
+        self.settings.sync()
+        self.root = projects_root()
+        self.setWindowTitle(f"Build & Backup – {self.root.name}")
+        if self.watcher.directories():
+            self.watcher.removePaths(self.watcher.directories())
+        if self.root.is_dir():
+            self.watcher.addPath(str(self.root))
+        self.build_page.rescan()
+        self.backup_page.refresh_sources()
 
     def add_backup_place(self) -> None:
         self.group.button(1).click()          # a Backup fülre váltunk
@@ -169,7 +186,7 @@ class MainWindow(QMainWindow):
             self, "Névjegy",
             "<b>Build &amp; Backup</b><br>"
             f"Verzió: {APP_VERSION}{channel}<br><br>"
-            "A Projects-helyi mappa projektjeiből .deb csomagot készít, "
+            f"A projektek mappájának ({self.root}) projektjeiből .deb csomagot készít, "
             "és biztonsági mentést (tar.gz, venv nélkül) készít róluk.<br><br>"
             "A build-select.sh grafikus változata.")
 

@@ -6,11 +6,36 @@ import re
 from pathlib import Path
 
 APP_DIR = Path(__file__).resolve().parent.parent            # Build-GUI/
-# A projektek gyökere. Forrásból futtatva ez a Build-GUI szülőmappája; telepítve
-# (/usr/share/...) a saját home-beli mappa. HELYI_ROOT felülírja (teszteléshez).
-_home_root = Path.home() / "Projects-helyi"
-PROJECTS_HOME = APP_DIR.parent if APP_DIR.parent.name == "Projects-helyi" else _home_root
-ROOT = Path(os.environ.get("HELYI_ROOT", PROJECTS_HOME))
+SETTINGS_ORG, SETTINGS_APP = "helyi", "build-gui"           # QSettings (~/.config/helyi/build-gui.conf)
+PROJECTS_ROOT_KEY = "projects/root"                         # Beállítások → Projektek mappája
+INSTALLED = str(APP_DIR).startswith("/usr/")
+
+
+def default_projects_root() -> Path:
+    """A projektek mappája, ha a Beállításokban nincs megadva. Forrásból futtatva a Build-GUI
+    szülőmappája (akármi a neve); telepítve a ~/Projects-helyi, ha létezik, különben ~/Projects."""
+    if not INSTALLED:
+        return APP_DIR.parent
+    for name in ("Projects-helyi", "Projects"):
+        candidate = Path.home() / name
+        if candidate.is_dir():
+            return candidate
+    return Path.home() / "Projects-helyi"
+
+
+def projects_root() -> Path:
+    """A projektek gyökere: HELYI_ROOT (teszteléshez) > Beállítások > alapértelmezett."""
+    env = os.environ.get("HELYI_ROOT")
+    if env:
+        return Path(env).expanduser()
+    from PySide6.QtCore import QSettings
+
+    saved = str(QSettings(SETTINGS_ORG, SETTINGS_APP).value(PROJECTS_ROOT_KEY, "") or "")
+    if saved and Path(saved).expanduser().is_dir():
+        return Path(saved).expanduser()
+    return default_projects_root()
+
+
 GENERIC_BUILDER = APP_DIR / "build-generic-deb.sh"
 
 DEFAULT_BACKUP_DEST = "/media/szaboger/BACKUP"          # a build-select.sh-ban is ez volt

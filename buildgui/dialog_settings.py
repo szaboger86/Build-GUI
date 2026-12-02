@@ -1,4 +1,5 @@
-"""Beállítások ablak: alapértelmezett mentési hely és a megjegyzett korábbi helyek."""
+"""Beállítások ablak: a projektek mappája, az alapértelmezett mentési hely és a megjegyzett
+korábbi helyek."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -9,15 +10,32 @@ from PySide6.QtWidgets import (
     QPushButton, QVBoxLayout, QWidget,
 )
 
-from .config import DEFAULT_BACKUP_DEST
+from .config import DEFAULT_BACKUP_DEST, default_projects_root
 from .widgets import section_label
 
 
 class SettingsDialog(QDialog):
-    def __init__(self, default_dest: str, remembered: list[str], parent: QWidget | None = None) -> None:
+    def __init__(self, default_dest: str, remembered: list[str], projects_root: Path,
+                 parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Beállítások")
         self.setMinimumWidth(560)
+
+        # --- projektek mappája ---
+        self.root_edit = QLineEdit(str(projects_root))
+        self.root_edit.textChanged.connect(self._check_root)
+        root_browse = QPushButton("Tallózás…")
+        root_browse.clicked.connect(self.browse_root)
+        root_reset = QPushButton("Alapértelmezett")
+        root_reset.setToolTip(str(default_projects_root()))
+        root_reset.clicked.connect(lambda: self.root_edit.setText(str(default_projects_root())))
+        root_row = QHBoxLayout()
+        root_row.addWidget(self.root_edit, 1)
+        root_row.addWidget(root_browse)
+        root_row.addWidget(root_reset)
+        self.root_hint = QLabel()
+        self.root_hint.setObjectName("subtitle")
+        self.root_hint.setWordWrap(True)
 
         # --- alapértelmezett mentési hely ---
         self.default_edit = QLineEdit(default_dest)
@@ -62,6 +80,7 @@ class SettingsDialog(QDialog):
         ok.setObjectName("primary")
         ok.setDefault(True)
         ok.clicked.connect(self.accept)
+        self.ok_button = ok
         cancel = QPushButton("Mégse")
         cancel.clicked.connect(self.reject)
         brow = QHBoxLayout()
@@ -72,6 +91,10 @@ class SettingsDialog(QDialog):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(18, 16, 18, 16)
         lay.setSpacing(8)
+        lay.addWidget(section_label("Projektek mappája"))
+        lay.addLayout(root_row)
+        lay.addWidget(self.root_hint)
+        lay.addSpacing(10)
         lay.addWidget(section_label("Alapértelmezett mentési hely"))
         lay.addLayout(row)
         lay.addWidget(hint)
@@ -83,6 +106,30 @@ class SettingsDialog(QDialog):
         lay.addSpacing(6)
         lay.addLayout(brow)
         self._update_buttons()
+        self._check_root()
+
+    def _check_root(self, *_args) -> None:
+        path = self.projects_root()
+        if path.is_dir():
+            count = sum(1 for p in path.iterdir() if p.is_dir() and not p.name.startswith("."))
+            self.root_hint.setText(f"Ebből a mappából listázza a Build a projekteket ({count} almappa), "
+                                   "és ez a „★ Teljes …” mentés forrása a Backupon.")
+            self.root_hint.setStyleSheet("")
+            self.ok_button.setEnabled(True)
+        else:
+            self.root_hint.setText("Nincs ilyen mappa – válassz létezőt (Tallózás…).")
+            self.root_hint.setStyleSheet("color: #DA4453;")
+            self.ok_button.setEnabled(False)
+
+    def browse_root(self) -> None:
+        cur = self.projects_root()
+        d = QFileDialog.getExistingDirectory(self, "Projektek mappája",
+                                             str(cur) if cur.is_dir() else str(Path.home()))
+        if d:
+            self.root_edit.setText(d)
+
+    def projects_root(self) -> Path:
+        return Path(self.root_edit.text().strip() or str(default_projects_root())).expanduser()
 
     def _update_buttons(self) -> None:
         self.del_btn.setEnabled(bool(self.list.selectedItems()))
