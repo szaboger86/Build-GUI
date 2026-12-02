@@ -6,7 +6,7 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .config import ROOT
+from .config import projects_root
 
 @dataclass
 class Variant:
@@ -104,7 +104,7 @@ def discover_project(path: Path) -> Project:
 
 def project_dirs() -> list[Path]:
     try:
-        return sorted((p for p in ROOT.iterdir() if p.is_dir() and not p.name.startswith(".")),
+        return sorted((p for p in projects_root().iterdir() if p.is_dir() and not p.name.startswith(".")),
                       key=lambda p: p.name.lower())
     except OSError:
         return []
