@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 )
 
 from .workers_backup import BackupWorker, ScanWorker
-from .config import DEFAULT_BACKUP_DEST, ROOT, SAVES_ROOT
+from .config import DEFAULT_BACKUP_DEST, SAVES_ROOT, projects_root
 from .discovery import project_dirs
 from .utils import as_list, human_size, show_in_file_manager
 from .widgets import (
@@ -199,8 +199,10 @@ class BackupPage(QWidget):
     def refresh_sources(self) -> None:
         cur = self.current_source()
         cur_path = cur.path if cur else None
+        root = projects_root()
         self.sources = [
-            Source("★  Teljes Projects-helyi", ROOT, "all", "Projects-helyi_teljes"),
+            Source(f"★  Teljes {root.name}", root, "all",
+                   re.sub(r"[^\w.-]+", "_", root.name or "projektek") + "_teljes"),
             Source("★  Mentések", SAVES_ROOT, "saves", "Szoftver_Mentesek"),
         ]
         self.sources += [Source(p.name, p, "project", p.name) for p in project_dirs()]
