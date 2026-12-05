@@ -89,7 +89,7 @@ Architecture: all
 Depends: python3, python3-pyside6.qtcore, python3-pyside6.qtgui, python3-pyside6.qtwidgets
 Recommends: git, rsync
 Maintainer: Szabó Gergely <szabogergely26@gmail.com>
-Description: Build & Backup – .deb készítő és mentő a Projects-helyi projektjeihez
+Description: Build & Backup – .deb készítő és mentő a ~/Projects projektjeihez
  Grafikus felület: projektekből (git-ágak commitolt állapotából) .deb csomagot
  készít, és biztonsági mentést készít a venv mappák nélkül.
 EOF_CTRL
