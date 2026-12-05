@@ -13,14 +13,15 @@ INSTALLED = str(APP_DIR).startswith("/usr/")
 
 def default_projects_root() -> Path:
     """A projektek mappája, ha a Beállításokban nincs megadva. Forrásból futtatva a Build-GUI
-    szülőmappája (akármi a neve); telepítve a ~/Projects-helyi, ha létezik, különben ~/Projects."""
+    szülőmappája (akármi a neve); telepítve a ~/Projects (a régi ~/Projects-helyi csak tartalék,
+    ha a ~/Projects nincs meg)."""
     if not INSTALLED:
         return APP_DIR.parent
-    for name in ("Projects-helyi", "Projects"):
+    for name in ("Projects", "Projects-helyi"):
         candidate = Path.home() / name
         if candidate.is_dir():
             return candidate
-    return Path.home() / "Projects-helyi"
+    return Path.home() / "Projects"
 
 
 def projects_root() -> Path:
