@@ -80,6 +80,9 @@ class BuildPage(QWidget):
         # jobb oldal – felső rész
         tblock, self.title, self.subtitle = title_block()
         self.variant_box = QComboBox()
+        # a teljes ágnév (pl. "[preview] (automatikus csomagolás)") férjen ki
+        self.variant_box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.variant_box.setMinimumWidth(280)
         self.variant_box.currentIndexChanged.connect(self.on_variant_changed)
         self.strip = InfoStrip(["Típus", "Ág / commit", "Csomagoló", "Kimeneti mappa",
                                 "Legutóbbi .deb"], [3, 5, 4, 5, 5])
@@ -207,6 +210,10 @@ class BuildPage(QWidget):
         self.variant_box.clear()
         for v in p.variants:
             self.variant_box.addItem(v.label)
+        # a lenyíló lista is legyen legalább a leghosszabb elem szélességű
+        fm = self.variant_box.fontMetrics()
+        widest = max((fm.horizontalAdvance(v.label) for v in p.variants), default=0)
+        self.variant_box.view().setMinimumWidth(widest + 48)
         self.variant_box.blockSignals(False)
         self.variant_box.setEnabled(len(p.variants) > 1 and self.proc is None)
         desc = read_description(p)
